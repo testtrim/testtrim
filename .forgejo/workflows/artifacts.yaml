@@ -13,7 +13,7 @@ jobs:
   oci-container:
     runs-on: debian-ci-latest
     container:
-      image: forgejo.kainnef.com/mfenniak/debian-latest-forgejo-runner@sha256:7aa2688faeefc54ee87c5c57dd0bca069e71fbe31f724960d3b0902b027f26da
+      image: forgejo.kainnef.com/mfenniak/debian-latest-forgejo-runner@sha256:c6d74b34d13ce7792fd9818ca0c208c4da8d8c01dc58613d0facc9e61162d8ad
       options: --volume nix-forgejo-cache-public:/nix
     env:
       DOCKER_HOST: "tcp://forgejo-runner-dind:2375"
