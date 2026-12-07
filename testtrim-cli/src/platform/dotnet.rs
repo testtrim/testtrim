@@ -231,7 +231,7 @@ impl DotnetTestPlatform {
     async fn run_test(
         project_dir: &Path,
         test_case: &DotnetConcreteTestIdentifier,
-        _tmp_path: &Path,
+        tmp_path: &Path,
         _binaries: &DashSet<PathBuf>,
         // dep_map: &SolutionDependencyMap, // TODO: external dependency tracking
     ) -> Result<CommitCoverageData<DotnetTestIdentifier, DotnetCoverageIdentifier>, RunTestError>
@@ -240,7 +240,10 @@ impl DotnetTestPlatform {
 
         coverage_data.add_executed_test(test_case.test_identifier.clone());
 
-        // dotnet test --collect:"XPlat Code Coverage;Format=json,lcov,cobertura" --filter "FullyQualifiedName=MathFunctions.Tests.BasicOpsTests.TestAdd"
+        // VSTest can write coverage reports without printing their attachment paths.
+        // A fresh results directory keeps each invocation's reports tied to its test.
+        let results_dir = tempfile::tempdir_in(tmp_path)?;
+        let results_path = std::path::absolute(results_dir.path())?;
 
         let output = Command::new("dotnet")
             .args([
@@ -254,6 +257,10 @@ impl DotnetTestPlatform {
                     "FullyQualifiedName={}",
                     test_case.test_identifier.fully_qualified_name
                 ),
+            ])
+            .arg("--results-directory")
+            .arg(&results_path)
+            .args([
                 "--",
                 // Configure to collect coverage in test assembly itself, usually disabled; required to give us which
                 // test files changes will affect which tests in future changes.
@@ -291,30 +298,35 @@ impl DotnetTestPlatform {
 
         trace!("Successfully ran test {:?}!", test_case.test_identifier);
 
-        // Expected output like:
-        // Attachments:
-        //     /home/mfenniak/Dev/testtrim-test-projects/dotnet-coverage-specimen/MathFunctions.Tests/TestResults/c2ecc800-ae19-442c-8788-0cc46073d401/coverage.json
-        //     /home/mfenniak/Dev/testtrim-test-projects/dotnet-coverage-specimen/MathFunctions.Tests/TestResults/c2ecc800-ae19-442c-8788-0cc46073d401/coverage.info
-        //     /home/mfenniak/Dev/testtrim-test-projects/dotnet-coverage-specimen/MathFunctions.Tests/TestResults/c2ecc800-ae19-442c-8788-0cc46073d401/coverage.cobertura.xml
-
-        let stdout = String::from_utf8(output.stdout).expect("Invalid UTF-8 output");
-        let mut found_intro = false;
-        for line in stdout.lines() {
-            if found_intro {
-                // Avoiding treating "Passed!" or other output as an lcov file -- the "attachments" start with whitespace...
-                if line.starts_with(' ') {
-                    let path = PathBuf::from(line.trim_start());
+        let mut directories = vec![results_path];
+        let mut parsed_report = false;
+        while let Some(directory) = directories.pop() {
+            for entry in fs::read_dir(&directory)
+                .with_context(|| format!("reading .NET test results in {}", directory.display()))?
+            {
+                let entry = entry?;
+                let file_type = entry.file_type()?;
+                if file_type.is_dir() {
+                    directories.push(entry.path());
+                } else if file_type.is_file() && entry.file_name() == "coverage.cobertura.xml" {
                     Self::parse_profiling_data(
                         project_dir,
                         test_case,
-                        &path,
+                        &entry.path(),
                         /* &dep_map, */ &mut coverage_data,
                     )?;
+                    parsed_report = true;
                 }
             }
-            if line.starts_with("Attachments:") {
-                found_intro = true;
-            }
+        }
+
+        if !parsed_report {
+            warn!(
+                "dotnet test produced no Cobertura report for {:?}\nstdout: {:?}\nstderr: {:?}",
+                test_case.test_identifier,
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr),
+            );
         }
 
         Ok(coverage_data)

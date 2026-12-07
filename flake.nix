@@ -42,6 +42,8 @@
       myBuildInputs = with pkgs; [
         openssl
         sqlite
+        zstd
+        aws-lc
       ];
       myNativeBuildInputs = with pkgs; [
         pkg-config
