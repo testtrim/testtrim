@@ -17,7 +17,7 @@ jobs:
     name: testtrim-release # no whitespace; https://github.com/containers/podman/issues/24869
     runs-on: debian-ci-latest
     container:
-      image: forgejo.kainnef.com/mfenniak/debian-latest-forgejo-runner@sha256:c6d74b34d13ce7792fd9818ca0c208c4da8d8c01dc58613d0facc9e61162d8ad
+      image: forgejo.kainnef.com/mfenniak/debian-latest-forgejo-runner@sha256:7f3addac54d724d8a815826847276599af0a84fa1455d107403c72abff0cc347
       options: --volume nix-forgejo-cache-public:/nix
     permissions:
       # Give the default GITHUB_TOKEN write permission to commit and push the
