@@ -2849,9 +2849,9 @@ dependencies = [
 
 [[package]]
 name = "serde-map-to-array"
-version = "3.0.0"
+version = "3.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "804bf2adf3c9806fe139a2eb9ffbb2869d916aca8d5ef4078e126b7ec67aeafe"
+checksum = "bfc231ce5e3844c7dde2b8d4be23ecc6a08c7e726843aaf6266f0d78b1a6bc76"
 dependencies = [
  "serde",
  "serde_json",
